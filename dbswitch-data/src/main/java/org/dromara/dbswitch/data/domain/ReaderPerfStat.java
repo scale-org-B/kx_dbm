@@ -1,0 +1,26 @@
+package org.dromara.dbswitch.data.domain;
+
+import cn.hutool.core.io.unit.DataSizeUtil;
+import org.dromara.dbswitch.common.entity.PrintablePerfStat;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class ReaderPerfStat extends PrintablePerfStat {
+
+  private long total;
+  private long failure;
+  private long bytes;
+
+  @Override
+  public String getPrintableString() {
+    StringBuilder sb = new StringBuilder();
+    sb.append("Total Read Tables Count: \t" + total + "\n");
+    sb.append("Total Failure Tables Count: \t" + failure + "\n");
+    sb.append("Total Read Record Size: \t" + DataSizeUtil.format(bytes) + "\n");
+    return sb.toString();
+  }
+}

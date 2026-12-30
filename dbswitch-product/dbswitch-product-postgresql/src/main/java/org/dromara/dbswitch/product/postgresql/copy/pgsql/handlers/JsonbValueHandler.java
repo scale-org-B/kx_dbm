@@ -1,0 +1,32 @@
+package org.dromara.dbswitch.product.postgresql.copy.pgsql.handlers;
+
+import java.io.DataOutputStream;
+import java.io.IOException;
+
+public class JsonbValueHandler extends BaseValueHandler<String> {
+
+  private final int jsonbProtocolVersion;
+
+  public JsonbValueHandler() {
+    this(1);
+  }
+
+  public JsonbValueHandler(int jsonbProtocolVersion) {
+    this.jsonbProtocolVersion = jsonbProtocolVersion;
+  }
+
+  @Override
+  protected void internalHandle(DataOutputStream buffer, final String value) throws IOException {
+
+    byte[] utf8Bytes = value.getBytes("UTF-8");
+
+        buffer.writeInt(utf8Bytes.length + 1);
+        buffer.writeByte(jsonbProtocolVersion);
+        buffer.write(utf8Bytes);
+  }
+
+  @Override
+  public int getLength(String value) {
+    throw new UnsupportedOperationException();
+  }
+}

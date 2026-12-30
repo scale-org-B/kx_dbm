@@ -1,0 +1,64 @@
+package org.flywaydb.core.internal.database.postgresql;
+
+import org.flywaydb.core.api.FlywayException;
+import org.flywaydb.core.internal.jdbc.JdbcTemplate;
+import org.flywaydb.core.internal.jdbc.Result;
+import org.flywaydb.core.internal.jdbc.Results;
+import org.flywaydb.core.internal.sqlscript.Delimiter;
+import org.flywaydb.core.internal.sqlscript.ParsedSqlStatement;
+import org.flywaydb.core.internal.sqlscript.SqlScriptExecutor;
+
+import java.io.Reader;
+import java.io.StringReader;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.sql.Connection;
+import java.sql.SQLException;
+
+public class PostgreSQLCopyParsedStatement extends ParsedSqlStatement {
+        private static final Delimiter COPY_DELIMITER = new Delimiter("\\.", true);
+
+    private final String copyData;
+
+        public PostgreSQLCopyParsedStatement(int pos, int line, int col, String sql, String copyData) {
+        super(pos, line, col, sql, COPY_DELIMITER, true);
+        this.copyData = copyData;
+    }
+
+    @Override
+    public Results execute(JdbcTemplate jdbcTemplate) {
+
+        Object baseConnection;
+        Object copyManager;
+        Method copyManagerCopyInMethod;
+        try {
+            Connection connection = jdbcTemplate.getConnection();
+            ClassLoader classLoader = connection.getClass().getClassLoader();
+
+            Class<?> baseConnectionClass = classLoader.loadClass("org.postgresql.core.BaseConnection");
+            baseConnection = connection.unwrap(baseConnectionClass);
+
+            Class<?> copyManagerClass = classLoader.loadClass("org.postgresql.copy.CopyManager");
+            Constructor<?> copyManagerConstructor = copyManagerClass.getConstructor(baseConnectionClass);
+            copyManagerCopyInMethod = copyManagerClass.getMethod("copyIn", String.class, Reader.class);
+
+            copyManager = copyManagerConstructor.newInstance(baseConnection);
+        } catch (Exception e) {
+            throw new FlywayException("Unable to find PostgreSQL CopyManager class", e);
+        }
+
+        Results results = new Results();
+        try {
+            try {
+                Long updateCount = (Long) copyManagerCopyInMethod.invoke(copyManager, getSql(), new StringReader(copyData));
+                results.addResult(new Result(updateCount, null, null, getSql()));
+            } catch (IllegalAccessException | InvocationTargetException e) {
+                throw new SQLException("Unable to execute COPY operation", e);
+            }
+        } catch (SQLException e) {
+            jdbcTemplate.extractErrors(results, e);
+        }
+        return results;
+    }
+}

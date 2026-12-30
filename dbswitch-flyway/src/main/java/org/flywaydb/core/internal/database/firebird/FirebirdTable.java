@@ -1,0 +1,41 @@
+package org.flywaydb.core.internal.database.firebird;
+
+import org.flywaydb.core.internal.database.base.Table;
+import org.flywaydb.core.internal.jdbc.JdbcTemplate;
+
+import java.sql.SQLException;
+
+public class FirebirdTable extends Table<FirebirdDatabase, FirebirdSchema> {
+
+        public FirebirdTable(JdbcTemplate jdbcTemplate, FirebirdDatabase database, FirebirdSchema schema, String name) {
+        super(jdbcTemplate, database, schema, name);
+    }
+
+    @Override
+    protected void doDrop() throws SQLException {
+        jdbcTemplate.execute("DROP TABLE " + this);
+    }
+
+    @Override
+    protected boolean doExists() throws SQLException {
+        return jdbcTemplate.queryForInt("select count(*) from RDB$RELATIONS\n" +
+                "where RDB$RELATION_NAME = ?\n" +
+                "and RDB$VIEW_BLR is null", name) > 0;
+    }
+
+    @Override
+    protected void doLock() throws SQLException {
+                jdbcTemplate.execute("execute block as\n"
+                + "declare tempvar integer;\n"
+                + "begin\n"
+                + "  for select 1 from " + this + " with lock into :tempvar do\n"
+                + "  begin\n"
+                + "  end\n"
+                + "end");
+    }
+
+    @Override
+    public String toString() {
+        return database.doQuote(name);
+    }
+}
